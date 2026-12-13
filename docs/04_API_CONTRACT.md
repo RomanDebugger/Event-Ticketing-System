@@ -95,7 +95,7 @@ Supported optional query parameters:
 - `minPrice`
 - `maxPrice`
 
-Combine supplied filters using AND semantics. Text matching should be case-insensitive substring matching. Date range boundaries should be inclusive for the requested calendar/time instants; document and implement one consistent interpretation. `startDate` and `endDate` must be valid ISO-8601 values, and `startDate` must not be after `endDate`. `minPrice` must not exceed `maxPrice`.
+Combine supplied filters using AND semantics. Text matching should be case-insensitive substring matching. `startDate` and `endDate` support both full ISO-8601 timestamps (with explicit timezone/UTC `Z`) and date-only `YYYY-MM-DD` values, and `startDate` must not be after `endDate`. Date-only values are interpreted as UTC calendar dates: `startDate` maps to `YYYY-MM-DDT00:00:00.000Z` (inclusive `>=`), and an inclusive `endDate` uses the next UTC day's midnight (`< (endDate + 1 day)T00:00:00.000Z`) as an exclusive upper bound. Full ISO-8601 timestamps use inclusive boundaries (`>= startDate` and `<= endDate`). `minPrice` must not exceed `maxPrice`.
 
 Search results remain limited to upcoming events. Sort results by `startTime` ascending. No pagination is required initially; add it only if actual result size or performance requires it.
 

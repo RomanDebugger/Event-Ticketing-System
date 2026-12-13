@@ -24,6 +24,7 @@ This file records approved decisions. Revisit a decision only when implementatio
 | ADR-018 | Docker Compose deferred | Deferred | Not required to begin implementation. |
 | ADR-019 | Playwright deferred | Deferred | Not required for initial delivery. |
 | ADR-020 | No Redis, microservices, generic repository, or DI framework | Rejected | Adds complexity without solving a current requirement. |
+| ADR-021 | UTC calendar date and ISO-8601 range filtering in event search | Accepted | `startDate`/`endDate` accept full ISO-8601 timestamps (inclusive) and `YYYY-MM-DD` UTC calendar dates (inclusive `endDate` uses next-day `00:00:00.000Z` as exclusive upper bound). |
 
 ## Clarifications
 
