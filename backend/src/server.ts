@@ -8,7 +8,14 @@ async function startServer(): Promise<void> {
 
   await prisma.$connect();
 
-  const app = createApp({ corsOrigin: env.CORS_ORIGIN });
+  const app = createApp({
+    corsOrigin: env.CORS_ORIGIN,
+    prisma,
+    jwtSecret: env.JWT_SECRET,
+    jwtExpiresIn: env.JWT_EXPIRES_IN,
+    bcryptSaltRounds: env.BCRYPT_SALT_ROUNDS
+  });
+
   const server = app.listen(env.PORT, () => {
     console.log(`Server listening on port ${env.PORT} (${env.NODE_ENV})`);
   });
