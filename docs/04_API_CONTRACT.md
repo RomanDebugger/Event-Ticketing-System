@@ -43,7 +43,7 @@ Request:
 
 Create a `USER` role regardless of any supplied role property. Prefer rejecting unexpected role input rather than silently trusting it.
 
-Return `201 Created` with safe user fields only. Never return `passwordHash`.
+Return `201 Created` with `{ "user": { "id", "name", "email", "role", "createdAt" } }`. Never return `passwordHash`. Rejects unexpected properties such as `role` with `400 VALIDATION_ERROR`, and duplicate emails with `409 EMAIL_ALREADY_EXISTS`.
 
 ## 3. Login
 
@@ -57,7 +57,7 @@ Request:
 }
 ```
 
-Return `200 OK` with a signed JWT and safe user details. Do not reveal whether a particular email exists in authentication failure messages.
+Return `200 OK` with `{ "token": "<jwt>", "user": { "id", "name", "email", "role", "createdAt" } }`. Rejects invalid credentials with identical `401 INVALID_CREDENTIALS` responses without revealing whether a particular email exists.
 
 ## 4. Event creation
 
@@ -76,13 +76,13 @@ Suggested request:
 }
 ```
 
-Return `201 Created` with the created event. Duplicate event codes must produce a clear conflict response.
+Return `201 Created` with `{ "event": Event }` (`ticketPrice` serialized as a 2-decimal string). Duplicate `eventCode` (normalized uppercase) returns `409 DUPLICATE_EVENT_CODE`.
 
 ## 5. Event listing and search
 
 `GET /events`
 
-Return upcoming events only (`startTime` later than the authoritative current time).
+Return `200 OK` with `{ "events": Event[] }` containing upcoming events only (`startTime` later than PostgreSQL `clock_timestamp()`), sorted by `startTime` ascending.
 
 `GET /events/search`
 
@@ -97,15 +97,13 @@ Supported optional query parameters:
 
 Combine supplied filters using AND semantics. Text matching should be case-insensitive substring matching. `startDate` and `endDate` support both full ISO-8601 timestamps (with explicit timezone/UTC `Z`) and date-only `YYYY-MM-DD` values, and `startDate` must not be after `endDate`. Date-only values are interpreted as UTC calendar dates: `startDate` maps to `YYYY-MM-DDT00:00:00.000Z` (inclusive `>=`), and an inclusive `endDate` uses the next UTC day's midnight (`< (endDate + 1 day)T00:00:00.000Z`) as an exclusive upper bound. Full ISO-8601 timestamps use inclusive boundaries (`>= startDate` and `<= endDate`). `minPrice` must not exceed `maxPrice`.
 
-Search results remain limited to upcoming events. Sort results by `startTime` ascending. No pagination is required initially; add it only if actual result size or performance requires it.
+Search results remain limited to upcoming events and return `200 OK` with `{ "events": Event[] }`, sorted by `startTime` ascending. No pagination is required initially; add it only if actual result size or performance requires it.
 
 ## 6. Event update
 
 `PUT /events/:id` — Admin only.
 
-Allow updates to event details such as event code, name, venue, category, start time, and ticket price. Do not allow this endpoint to overwrite `availableSeats`; use `/add-seats` for inventory increases.
-
-Reject duplicate event codes. Validate the event exists.
+Allow partial or full updates to `eventCode`, `name`, `venue`, `category`, `startTime`, and `ticketPrice` (`PUT` returns `200 OK` with `{ "event": Event }`). Rejects `availableSeats` with `400 VALIDATION_ERROR`; use `/add-seats` for inventory increases. Rejects duplicate `eventCode` with `409 DUPLICATE_EVENT_CODE` and unknown event IDs with `404 EVENT_NOT_FOUND`.
 
 ## 7. Event deletion
 
@@ -127,7 +125,7 @@ Request:
 }
 ```
 
-Return `201 Created` with booking details, including booking ID, event ID, ticket count, unit-price snapshot, total price, status, and booking timestamp.
+Return `201 Created` with `{ "booking": Booking }` containing `id`, `userId`, `eventId`, `tickets`, `unitPriceAtBooking`, `totalPrice`, `status`, `createdAt`, `cancelledAt`, and nested `event`. Rejects unknown events with `404 EVENT_NOT_FOUND`, started events with `409 EVENT_ALREADY_STARTED`, and insufficient seats with `409 INSUFFICIENT_SEATS`.
 
 The service must execute the operation transactionally as defined in `05_BUSINESS_RULES.md`.
 
@@ -142,23 +140,23 @@ Request:
 }
 ```
 
-`seats` must be a positive integer. Return the updated event availability.
+`seats` must be a positive integer. Returns `200 OK` with `{ "event": Event }`.
 
 ## 10. My bookings
 
 `GET /bookings/me` — Authenticated.
 
-Return only the authenticated user's bookings. Include event summary and booking price snapshot. Include both confirmed and cancelled records so users can see booking history. Sort newest booking first.
+Return `200 OK` with `{ "bookings": Booking[] }` containing only the authenticated user's bookings, including nested `event` summary and booking price snapshot (`unitPriceAtBooking`, `totalPrice`), both `CONFIRMED` and `CANCELLED` records, sorted newest booking first.
 
 ## 11. Cancellation
 
 `POST /bookings/:id/cancel` — Authenticated owner only.
 
-Return the updated cancelled booking. Reject:
-- Unknown booking.
-- Booking owned by another user.
-- Already-cancelled booking.
-- Event that has already started.
+Return `200 OK` with `{ "booking": Booking }` for the updated cancelled booking. Reject:
+- Unknown booking (`404 BOOKING_NOT_FOUND`).
+- Booking owned by another user (`403 FORBIDDEN`).
+- Already-cancelled booking (`409 BOOKING_ALREADY_CANCELLED`).
+- Event that has already started (`409 EVENT_ALREADY_STARTED`).
 
 ## 12. Error response shape
 
